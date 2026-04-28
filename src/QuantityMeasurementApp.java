@@ -1,6 +1,6 @@
 public class QuantityMeasurementApp {
 
-    // ================= ENUM =================
+    // ---------------- UNIT INSIDE SAME CLASS ----------------
     public enum LengthUnit {
 
         FEET(1.0),
@@ -8,68 +8,62 @@ public class QuantityMeasurementApp {
         YARDS(3.0),
         CENTIMETERS(1.0 / 30.48);
 
-        private final double toFeetFactor;
+        private final double toFeet;
 
-        LengthUnit(double toFeetFactor) {
-            this.toFeetFactor = toFeetFactor;
+        LengthUnit(double toFeet) {
+            this.toFeet = toFeet;
         }
 
-        public double toFeet(double value) {
-            return value * toFeetFactor;
+        public double toBase(double value) {
+            return value * toFeet;
         }
 
-        public double fromFeet(double feetValue) {
-            return feetValue / toFeetFactor;
+        public double fromBase(double baseValue) {
+            return baseValue / toFeet;
         }
     }
 
-    // ================= VALUE OBJECT =================
-    static class QuantityLength {
+    // ---------------- VALUE OBJECT INSIDE SAME CLASS ----------------
+    public static class QuantityLength {
 
         private final double value;
         private final LengthUnit unit;
 
         public QuantityLength(double value, LengthUnit unit) {
-            if (unit == null || !Double.isFinite(value)) {
+            if (unit == null || Double.isNaN(value) || Double.isInfinite(value)) {
                 throw new IllegalArgumentException("Invalid input");
             }
             this.value = value;
             this.unit = unit;
         }
 
-        private double toFeet() {
-            return unit.toFeet(value);
+        public QuantityLength convertTo(LengthUnit targetUnit) {
+            double base = unit.toBase(value);
+            return new QuantityLength(targetUnit.fromBase(base), targetUnit);
         }
 
-        // ================= UC7 CORE ADD METHOD =================
-        public static QuantityLength add(QuantityLength q1,
-                                         QuantityLength q2,
-                                         LengthUnit targetUnit) {
+        public QuantityLength add(QuantityLength other, LengthUnit resultUnit) {
 
-            if (q1 == null || q2 == null || targetUnit == null) {
-                throw new IllegalArgumentException("Null input not allowed");
-            }
+            double baseSum =
+                    this.unit.toBase(this.value) +
+                            other.unit.toBase(other.value);
 
-            double sumInFeet = q1.toFeet() + q2.toFeet();
-            double result = targetUnit.fromFeet(sumInFeet);
-
-            return new QuantityLength(result, targetUnit);
+            return new QuantityLength(
+                    resultUnit.fromBase(baseSum),
+                    resultUnit
+            );
         }
 
-        // ================= UC6 BACKWARD COMPATIBILITY =================
-        public static QuantityLength add(QuantityLength q1,
-                                         QuantityLength q2) {
-
-            return add(q1, q2, q1.unit);
-        }
-
-        // ================= EQUALITY =================
         @Override
         public boolean equals(Object obj) {
-            if (this == obj) return true;
-            if (!(obj instanceof QuantityLength other)) return false;
+            if (!(obj instanceof QuantityLength)) return false;
 
-            return Math.abs(this.toFeet() - other.toFeet()) < 1e-6;
+            QuantityLength other = (QuantityLength) obj;
+
+            double a = this.unit.toBase(this.value);
+            double b = other.unit.toBase(other.value);
+
+            return Math.abs(a - b) < 0.000001;
         }
 
         @Override
@@ -78,43 +72,50 @@ public class QuantityMeasurementApp {
         }
     }
 
-    // ================= API METHODS =================
+    // ---------------- UC5 / UC6 / UC7 API ----------------
 
-    public static QuantityLength add(QuantityLength q1,
-                                     QuantityLength q2,
-                                     LengthUnit targetUnit) {
-        return QuantityLength.add(q1, q2, targetUnit);
+    public static double convert(double value, LengthUnit from, LengthUnit to) {
+        if (from == null || to == null || Double.isNaN(value) || Double.isInfinite(value)) {
+            throw new IllegalArgumentException("Invalid input");
+        }
+
+        double base = from.toBase(value);
+        return to.fromBase(base);
     }
 
-    // ================= MAIN =================
+    public static QuantityLength add(double v1, LengthUnit u1,
+                                     double v2, LengthUnit u2,
+                                     LengthUnit resultUnit) {
+
+        QuantityLength q1 = new QuantityLength(v1, u1);
+        QuantityLength q2 = new QuantityLength(v2, u2);
+
+        return q1.add(q2, resultUnit);
+    }
+
+    public static boolean equals(double v1, LengthUnit u1,
+                                 double v2, LengthUnit u2) {
+
+        QuantityLength q1 = new QuantityLength(v1, u1);
+        QuantityLength q2 = new QuantityLength(v2, u2);
+
+        return q1.equals(q2);
+    }
+
+    // ---------------- MAIN ----------------
     public static void main(String[] args) {
 
-        QuantityLength q1 =
-                new QuantityLength(1.0, LengthUnit.FEET);
+        System.out.println(convert(1.0, LengthUnit.FEET, LengthUnit.INCHES));
 
-        QuantityLength q2 =
-                new QuantityLength(12.0, LengthUnit.INCHES);
+        System.out.println(add(
+                1.0, LengthUnit.FEET,
+                12.0, LengthUnit.INCHES,
+                LengthUnit.FEET
+        ));
 
-        System.out.println(
-                add(q1, q2, LengthUnit.FEET)
-        );
-
-        System.out.println(
-                add(q1, q2, LengthUnit.INCHES)
-        );
-
-        System.out.println(
-                add(q1, q2, LengthUnit.YARDS)
-        );
-
-        QuantityLength y =
-                new QuantityLength(1.0, LengthUnit.YARDS);
-
-        QuantityLength f =
-                new QuantityLength(3.0, LengthUnit.FEET);
-
-        System.out.println(
-                add(y, f, LengthUnit.YARDS)
-        );
+        System.out.println(equals(
+                1.0, LengthUnit.FEET,
+                12.0, LengthUnit.INCHES
+        ));
     }
 }
