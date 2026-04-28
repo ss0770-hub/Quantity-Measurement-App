@@ -1,121 +1,170 @@
 public class QuantityMeasurementApp {
 
-    // ---------------- UNIT INSIDE SAME CLASS ----------------
-    public enum LengthUnit {
-
+    // ================= LENGTH =================
+    enum LengthUnit {
         FEET(1.0),
-        INCHES(1.0 / 12.0),
-        YARDS(3.0),
-        CENTIMETERS(1.0 / 30.48);
+        INCH(1.0 / 12),
+        YARD(3.0),
+        CENTIMETER(1.0 / 30.48);
 
-        private final double toFeet;
+        private final double factor;
 
-        LengthUnit(double toFeet) {
-            this.toFeet = toFeet;
+        LengthUnit(double factor) {
+            this.factor = factor;
         }
 
-        public double toBase(double value) {
-            return value * toFeet;
+        double toBase(double value) {
+            return value * factor;
         }
 
-        public double fromBase(double baseValue) {
-            return baseValue / toFeet;
+        double fromBase(double base) {
+            return base / factor;
         }
     }
 
-    // ---------------- VALUE OBJECT INSIDE SAME CLASS ----------------
-    public static class QuantityLength {
+    // ================= WEIGHT =================
+    enum WeightUnit {
+        KILOGRAM(1.0),
+        GRAM(0.001),
+        POUND(0.453592);
 
-        private final double value;
-        private final LengthUnit unit;
+        private final double factor;
 
-        public QuantityLength(double value, LengthUnit unit) {
-            if (unit == null || Double.isNaN(value) || Double.isInfinite(value)) {
-                throw new IllegalArgumentException("Invalid input");
-            }
-            this.value = value;
-            this.unit = unit;
+        WeightUnit(double factor) {
+            this.factor = factor;
         }
 
-        public QuantityLength convertTo(LengthUnit targetUnit) {
-            double base = unit.toBase(value);
-            return new QuantityLength(targetUnit.fromBase(base), targetUnit);
+        double toBase(double value) {
+            return value * factor;
         }
 
-        public QuantityLength add(QuantityLength other, LengthUnit resultUnit) {
+        double fromBase(double base) {
+            return base / factor;
+        }
+    }
 
-            double baseSum =
-                    this.unit.toBase(this.value) +
-                            other.unit.toBase(other.value);
+    // ================= CORE VALUE OBJECT =================
+    private final double value;
+    private final Object unit; // LengthUnit or WeightUnit
+    private final boolean isLength;
 
-            return new QuantityLength(
-                    resultUnit.fromBase(baseSum),
-                    resultUnit
+    // -------- LENGTH CONSTRUCTOR --------
+    public QuantityMeasurementApp(double value, LengthUnit unit) {
+        validate(value);
+        this.value = value;
+        this.unit = unit;
+        this.isLength = true;
+    }
+
+    // -------- WEIGHT CONSTRUCTOR --------
+    public QuantityMeasurementApp(double value, WeightUnit unit) {
+        validate(value);
+        this.value = value;
+        this.unit = unit;
+        this.isLength = false;
+    }
+
+    private void validate(double value) {
+        if (Double.isNaN(value) || Double.isInfinite(value)) {
+            throw new IllegalArgumentException("Invalid value");
+        }
+    }
+
+    // ================= BASE CONVERSION =================
+    private double toBase() {
+        if (isLength) {
+            return ((LengthUnit) unit).toBase(value);
+        } else {
+            return ((WeightUnit) unit).toBase(value);
+        }
+    }
+
+    // ================= EQUALITY =================
+    @Override
+    public boolean equals(Object obj) {
+        if (!(obj instanceof QuantityMeasurementApp)) return false;
+
+        QuantityMeasurementApp other = (QuantityMeasurementApp) obj;
+
+        if (this.isLength != other.isLength) return false;
+
+        return Double.compare(this.toBase(), other.toBase()) == 0;
+    }
+
+    // ================= ADDITION (UC6 / UC7 / UC9) =================
+    public QuantityMeasurementApp add(QuantityMeasurementApp other) {
+
+        if (this.isLength != other.isLength) {
+            throw new IllegalArgumentException("Cannot mix categories");
+        }
+
+        double sum = this.toBase() + other.toBase();
+
+        if (isLength) {
+            LengthUnit u = (LengthUnit) unit;
+            return new QuantityMeasurementApp(u.fromBase(sum), u);
+        } else {
+            WeightUnit u = (WeightUnit) unit;
+            return new QuantityMeasurementApp(u.fromBase(sum), u);
+        }
+    }
+
+    // ================= ADD WITH TARGET UNIT =================
+    public QuantityMeasurementApp add(QuantityMeasurementApp other, Object targetUnit) {
+
+        if (this.isLength != other.isLength) {
+            throw new IllegalArgumentException("Cannot mix categories");
+        }
+
+        double sum = this.toBase() + other.toBase();
+
+        if (targetUnit instanceof LengthUnit) {
+            return new QuantityMeasurementApp(
+                    ((LengthUnit) targetUnit).fromBase(sum),
+                    (LengthUnit) targetUnit
             );
         }
 
-        @Override
-        public boolean equals(Object obj) {
-            if (!(obj instanceof QuantityLength)) return false;
-
-            QuantityLength other = (QuantityLength) obj;
-
-            double a = this.unit.toBase(this.value);
-            double b = other.unit.toBase(other.value);
-
-            return Math.abs(a - b) < 0.000001;
+        if (targetUnit instanceof WeightUnit) {
+            return new QuantityMeasurementApp(
+                    ((WeightUnit) targetUnit).fromBase(sum),
+                    (WeightUnit) targetUnit
+            );
         }
 
-        @Override
-        public String toString() {
-            return "Quantity(" + value + ", " + unit + ")";
-        }
+        throw new IllegalArgumentException("Invalid target unit");
     }
 
-    // ---------------- UC5 / UC6 / UC7 API ----------------
-
-    public static double convert(double value, LengthUnit from, LengthUnit to) {
-        if (from == null || to == null || Double.isNaN(value) || Double.isInfinite(value)) {
-            throw new IllegalArgumentException("Invalid input");
-        }
-
-        double base = from.toBase(value);
-        return to.fromBase(base);
+    // ================= DISPLAY =================
+    @Override
+    public String toString() {
+        return "Quantity(" + value + ", " + unit + ")";
     }
 
-    public static QuantityLength add(double v1, LengthUnit u1,
-                                     double v2, LengthUnit u2,
-                                     LengthUnit resultUnit) {
-
-        QuantityLength q1 = new QuantityLength(v1, u1);
-        QuantityLength q2 = new QuantityLength(v2, u2);
-
-        return q1.add(q2, resultUnit);
-    }
-
-    public static boolean equals(double v1, LengthUnit u1,
-                                 double v2, LengthUnit u2) {
-
-        QuantityLength q1 = new QuantityLength(v1, u1);
-        QuantityLength q2 = new QuantityLength(v2, u2);
-
-        return q1.equals(q2);
-    }
-
-    // ---------------- MAIN ----------------
+    // ================= MAIN APP =================
     public static void main(String[] args) {
 
-        System.out.println(convert(1.0, LengthUnit.FEET, LengthUnit.INCHES));
+        // ===== LENGTH =====
+        QuantityMeasurementApp l1 =
+                new QuantityMeasurementApp(1.0, LengthUnit.FEET);
 
-        System.out.println(add(
-                1.0, LengthUnit.FEET,
-                12.0, LengthUnit.INCHES,
-                LengthUnit.FEET
-        ));
+        QuantityMeasurementApp l2 =
+                new QuantityMeasurementApp(12.0, LengthUnit.INCH);
 
-        System.out.println(equals(
-                1.0, LengthUnit.FEET,
-                12.0, LengthUnit.INCHES
-        ));
+        System.out.println(l1.add(l2)); // UC6
+
+        System.out.println(l1.add(l2, LengthUnit.FEET)); // UC7
+        System.out.println(l1.add(l2, LengthUnit.INCH));
+
+        // ===== WEIGHT =====
+        QuantityMeasurementApp w1 =
+                new QuantityMeasurementApp(1.0, WeightUnit.KILOGRAM);
+
+        QuantityMeasurementApp w2 =
+                new QuantityMeasurementApp(1000.0, WeightUnit.GRAM);
+
+        System.out.println(w1.add(w2)); // UC9
+
+        System.out.println(w1.add(w2, WeightUnit.GRAM));
     }
 }
