@@ -1,6 +1,6 @@
 public class QuantityMeasurementApp {
 
-    // ================= ENUM INSIDE CLASS =================
+    // ================= ENUM =================
     public enum LengthUnit {
 
         FEET(1.0),
@@ -23,7 +23,7 @@ public class QuantityMeasurementApp {
         }
     }
 
-    // ================= INNER CLASS =================
+    // ================= VALUE OBJECT =================
     static class QuantityLength {
 
         private final double value;
@@ -41,22 +41,29 @@ public class QuantityMeasurementApp {
             return unit.toFeet(value);
         }
 
-        // ===== INSTANCE ADD =====
-        public QuantityLength add(QuantityLength other) {
-            double sumFeet = this.toFeet() + other.toFeet();
-            return new QuantityLength(unit.fromFeet(sumFeet), unit);
-        }
-
-        // ===== STATIC ADD =====
+        // ================= UC7 CORE ADD METHOD =================
         public static QuantityLength add(QuantityLength q1,
                                          QuantityLength q2,
                                          LengthUnit targetUnit) {
 
-            double sumFeet = q1.toFeet() + q2.toFeet();
-            return new QuantityLength(targetUnit.fromFeet(sumFeet), targetUnit);
+            if (q1 == null || q2 == null || targetUnit == null) {
+                throw new IllegalArgumentException("Null input not allowed");
+            }
+
+            double sumInFeet = q1.toFeet() + q2.toFeet();
+            double result = targetUnit.fromFeet(sumInFeet);
+
+            return new QuantityLength(result, targetUnit);
         }
 
-        // ===== EQUALITY =====
+        // ================= UC6 BACKWARD COMPATIBILITY =================
+        public static QuantityLength add(QuantityLength q1,
+                                         QuantityLength q2) {
+
+            return add(q1, q2, q1.unit);
+        }
+
+        // ================= EQUALITY =================
         @Override
         public boolean equals(Object obj) {
             if (this == obj) return true;
@@ -73,18 +80,13 @@ public class QuantityMeasurementApp {
 
     // ================= API METHODS =================
 
-    public static QuantityLength add(QuantityLength q1, QuantityLength q2) {
-        return q1.add(q2);
-    }
-
     public static QuantityLength add(QuantityLength q1,
                                      QuantityLength q2,
-                                     LengthUnit unit) {
-        return QuantityLength.add(q1, q2, unit);
+                                     LengthUnit targetUnit) {
+        return QuantityLength.add(q1, q2, targetUnit);
     }
 
-    // ================= MAIN METHOD =================
-
+    // ================= MAIN =================
     public static void main(String[] args) {
 
         QuantityLength q1 =
@@ -93,10 +95,16 @@ public class QuantityMeasurementApp {
         QuantityLength q2 =
                 new QuantityLength(12.0, LengthUnit.INCHES);
 
-        System.out.println("Result: " + add(q1, q2));
-
-        System.out.println("Result: " +
+        System.out.println(
                 add(q1, q2, LengthUnit.FEET)
+        );
+
+        System.out.println(
+                add(q1, q2, LengthUnit.INCHES)
+        );
+
+        System.out.println(
+                add(q1, q2, LengthUnit.YARDS)
         );
 
         QuantityLength y =
@@ -105,7 +113,7 @@ public class QuantityMeasurementApp {
         QuantityLength f =
                 new QuantityLength(3.0, LengthUnit.FEET);
 
-        System.out.println("Result: " +
+        System.out.println(
                 add(y, f, LengthUnit.YARDS)
         );
     }
